@@ -1,0 +1,50 @@
+name: Discord Notification for Comments
+
+on:
+  discussion:
+    types: [created]
+  discussion_comment:
+    types: [created]
+
+jobs:
+  notify-discord:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Discord Notification
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: |
+          DISCUSSION_TITLE="${{ github.event.discussion.title }}"
+          DISCUSSION_URL="${{ github.event.discussion.html_url }}"
+          COMMENT_BODY="${{ github.event.comment.body }}"
+          COMMENT_USER="${{ github.event.comment.user.login }}"
+          
+          # Truncate comment body if too long
+          if [ ${#COMMENT_BODY} -gt 500 ]; then
+            COMMENT_BODY="${COMMENT_BODY:0:500}..."
+          fi
+          
+          # Create Discord embed
+          PAYLOAD=$(cat <<EOF
+          {
+            "embeds": [{
+              "title": "💬 New Comment on: $DISCUSSION_TITLE",
+              "description": "$COMMENT_BODY",
+              "url": "$DISCUSSION_URL",
+              "color": 5814783,
+              "author": {
+                "name": "$COMMENT_USER",
+                "icon_url": "https://github.com/$COMMENT_USER.png"
+              },
+              "footer": {
+                "text": "Gohan's Tips - Pokemon Website"
+              },
+              "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
+            }]
+          }
+          EOF
+          )
+          
+          curl -H "Content-Type: application/json" \
+               -d "$PAYLOAD" \
+               "$DISCORD_WEBHOOK"
